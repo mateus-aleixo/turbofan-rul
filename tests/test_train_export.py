@@ -6,6 +6,9 @@ ONNX export were not. Everything here runs on CPU in seconds with no dataset and
 no downloads, matching the CI contract of the sibling repos.
 """
 
+import json
+from dataclasses import asdict
+
 import numpy as np
 import pytest
 
@@ -17,7 +20,8 @@ pytest.importorskip("torch", reason="training path requires the train extra")
 
 import torch  # noqa: E402
 
-from conformal_rul.config import QUANTILES, TrainConfig  # noqa: E402
+from conformal_rul.config import QUANTILES, TrainConfig, train_config  # noqa: E402
+from conformal_rul.export import export_model  # noqa: E402
 from conformal_rul.models.nets import build_net  # noqa: E402
 from conformal_rul.train import pinball_loss, predict_net, set_seed  # noqa: E402
 
@@ -111,27 +115,29 @@ def test_one_optimisation_step_reduces_the_loss(model):
 @pytest.mark.parametrize("model", ["lstm", "transformer"])
 def test_onnx_export_matches_torch(tmp_path, model):
     """The serving image runs onnxruntime, never torch, so an export that drifts
-    from the network is served silently. conformal-seg gates its export on parity;
-    this repo checked it only inside the export script."""
+    from the network is served silently. This runs the export script's own function
+    on random weights, then checks a batch size it has not seen."""
     ort = pytest.importorskip("onnxruntime")
 
     set_seed(3)
-    net = build_net(model, N_FEATURES, TrainConfig()).eval()
-    path = tmp_path / "model.onnx"
-    dummy = torch.from_numpy(_windows(2, seed=5))
-    torch.onnx.export(
-        net, dummy, str(path),
-        input_names=["windows"], output_names=["prediction"],
-        dynamic_axes={"windows": {0: "batch"}, "prediction": {0: "batch"}},
-        opset_version=18, verbose=False,
-    )
+    cfg = train_config(model)
+    net = build_net(model, N_FEATURES, cfg).eval()
+    torch.save(net.state_dict(), tmp_path / "model.pt")
+    manifest = {
+        "model": model, "n_features": N_FEATURES,
+        "train": asdict(cfg), "data": {"window": WINDOW},
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
 
-    x = _windows(6, seed=7)
-    with torch.no_grad():
-        ref = net(torch.from_numpy(x)).numpy()
-    got = ort.InferenceSession(
-        str(path), providers=["CPUExecutionProvider"]
-    ).run(None, {"windows": x})[0]
+    path = export_model(tmp_path)
+    # one self-contained file: the image and the registry copy model.onnx alone
+    assert not list(tmp_path.glob("*.data"))
 
-    assert got.shape == ref.shape
-    assert float(np.abs(ref - got).max()) < 1e-4
+    session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    for n in (1, 6):
+        x = _windows(n, seed=7)
+        with torch.no_grad():
+            ref = net(torch.from_numpy(x)).numpy()
+        got = session.run(None, {"windows": x})[0]
+        assert got.shape == ref.shape
+        assert float(np.abs(ref - got).max()) < 1e-4

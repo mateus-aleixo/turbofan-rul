@@ -19,11 +19,14 @@ dependencies = [
 
 [project.optional-dependencies]
 train = [
-    "torch>=2.2",
+    "torch>=2.6",
     "lightgbm>=4.3",
     "mlflow>=2.12",
     "matplotlib>=3.8",
     "onnx>=1.16",
+    # torch >= 2.9 exports through onnxscript, and export.py checks each file on onnxruntime
+    "onnxscript>=0.1",
+    "onnxruntime>=1.17",
 ]
 serve = [
     "fastapi>=0.110",

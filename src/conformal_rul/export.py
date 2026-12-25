@@ -1,6 +1,6 @@
 """Export trained nets to ONNX so serving carries onnxruntime, not PyTorch.
 
-Writes models/<subset>/<model>/model.onnx (dynamic batch axis, opset 17) and
+Writes models/<subset>/<model>/model.onnx (dynamic batch axis, opset 18) and
 models/<subset>/best.json pointing at the sequence model with the lowest test
 RMSE — the one the API serves. Every export is parity-checked against the
 torch forward pass before being accepted.
@@ -31,7 +31,8 @@ def export_model(model_dir: str | Path, atol: float = 1e-4) -> Path:
     net.eval()
 
     window = manifest["data"]["window"]
-    dummy = torch.zeros(1, window, manifest["n_features"])
+    # Two windows, since the exporter in torch >= 2.9 fixes a batch of one as a constant.
+    dummy = torch.zeros(2, window, manifest["n_features"])
     out_path = model_dir / "model.onnx"
     torch.onnx.export(
         net,
@@ -40,7 +41,9 @@ def export_model(model_dir: str | Path, atol: float = 1e-4) -> Path:
         input_names=["windows"],
         output_names=["pred"],
         dynamic_axes={"windows": {0: "batch"}, "pred": {0: "batch"}},
-        opset_version=17,
+        opset_version=18,
+        external_data=False,  # weights inside model.onnx, the one file serving reads
+        verbose=False,
     )
 
     import onnxruntime as ort

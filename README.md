@@ -34,7 +34,7 @@ Full tables, NASA scores and the coverage analysis are in [docs/results.md](docs
 
 ## Live API
 
-`https://aao1ufi805.execute-api.eu-west-1.amazonaws.com`, with `GET /health`, `GET /models`
+[`https://aao1ufi805.execute-api.eu-west-1.amazonaws.com`](https://aao1ufi805.execute-api.eu-west-1.amazonaws.com/docs), with `GET /health`, `GET /models`
 and `POST /predict`. It is serverless and throttled to 5 requests per second, so the first
 call after a quiet spell waits a few seconds. The
 [maintenance-qa-agent](https://github.com/mateus-aleixo/maintenance-qa-agent) calls it as
