@@ -1,12 +1,14 @@
 """Data pipeline tests on synthetic frames — no dataset download required."""
 
 import io
+import urllib.error
 import zipfile
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from conformal_rul import data
 from conformal_rul.data import (
     COLUMNS,
     SENSOR_COLS,
@@ -114,21 +116,65 @@ def test_window_stats_values():
     assert slope == pytest.approx(1.0)
 
 
-def test_download_extracts_nested_zip(tmp_path):
-    inner = io.BytesIO()
-    with zipfile.ZipFile(inner, "w") as z:
+def _archive(path, skip=()):
+    """A stand-in for NASA's CMAPSSData.zip: the text files at the top level."""
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("readme.txt", "about")
+        z.writestr("Damage Propagation Modeling.pdf", "paper")
         for s in ("FD001", "FD002", "FD003", "FD004"):
             for kind in ("train", "test", "RUL"):
-                z.writestr(f"{kind}_{s}.txt", "1 1 0 0 100 " + " ".join(["1"] * 21))
-    outer = io.BytesIO()
-    with zipfile.ZipFile(outer, "w") as z:
-        z.writestr("6. Turbofan/CMAPSSData.zip", inner.getvalue())
-    src = tmp_path / "archive.zip"
-    src.write_bytes(outer.getvalue())
+                name = f"{kind}_{s}.txt"
+                if name not in skip:
+                    z.writestr(name, "1 1 0 0 100 " + " ".join(["1"] * 21))
+    return path.resolve().as_uri()
 
-    root = download(tmp_path / "out", url=src.resolve().as_uri())
+
+def test_download_extracts_the_archive_once(tmp_path):
+    url = _archive(tmp_path / "CMAPSSData.zip")
+    root = download(tmp_path / "out", url=url)
     assert (root / "train_FD001.txt").exists()
     assert (root / "RUL_FD004.txt").exists()
+    assert not list(root.glob("*.pdf"))
+
+    (tmp_path / "CMAPSSData.zip").unlink()
+    assert download(root, url=url) == root  # everything is there, so nothing is fetched
+
+
+def test_download_names_a_missing_file(tmp_path):
+    url = _archive(tmp_path / "CMAPSSData.zip", skip=("RUL_FD004.txt",))
+    with pytest.raises(FileNotFoundError, match="RUL_FD004.txt"):
+        download(tmp_path / "out", url=url)
+
+
+def test_fetch_tries_again_when_the_site_does_not_answer(monkeypatch):
+    answers = [urllib.error.URLError("timed out"), TimeoutError("timed out"), io.BytesIO(b"zip")]
+
+    def urlopen(url, timeout):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(data.urllib.request, "urlopen", urlopen)
+    assert data._fetch("https://example.org", attempts=3, wait=0) == b"zip"
+
+    answers[:] = [TimeoutError("timed out")] * 3
+    with pytest.raises(TimeoutError):
+        data._fetch("https://example.org", attempts=3, wait=0)
+    assert not answers
+
+
+def test_fetch_does_not_repeat_a_refusal(monkeypatch):
+    calls = []
+
+    def urlopen(url, timeout):
+        calls.append(url)
+        raise urllib.error.HTTPError(url, 403, "Forbidden", None, None)
+
+    monkeypatch.setattr(data.urllib.request, "urlopen", urlopen)
+    with pytest.raises(urllib.error.HTTPError):
+        data._fetch("https://example.org", wait=0)
+    assert len(calls) == 1
 
 
 def test_frame_columns_contract():

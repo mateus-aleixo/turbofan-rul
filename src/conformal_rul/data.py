@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -29,30 +31,41 @@ SETTING_COLS = ["setting_1", "setting_2", "setting_3"]
 SENSOR_COLS = [f"s_{i:02d}" for i in range(1, 22)]
 COLUMNS = ["unit", "cycle", *SETTING_COLS, *SENSOR_COLS]
 
-DATA_URL = (
-    "https://phm-datasets.s3.amazonaws.com/NASA/"
-    "6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip"
-)
+# The dataset's page: https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data
+DATA_URL = "https://data.nasa.gov/docs/legacy/CMAPSSData.zip"
 
 
 # ---------------------------------------------------------------- download
 
+def _fetch(url: str, attempts: int = 6, wait: float = 2.0) -> bytes:
+    """data.nasa.gov leaves many connections unanswered, so try a few times."""
+    for left in range(attempts - 1, -1, -1):
+        try:
+            with urllib.request.urlopen(url, timeout=10) as resp:
+                return resp.read()
+        except urllib.error.HTTPError:
+            raise  # the site did answer, and asking again would not change it
+        except OSError as err:
+            if left == 0:
+                raise
+            print(f"{url}: {err}, trying again ({left} left)")
+            time.sleep(wait)
+    raise ValueError("attempts must be at least 1")
+
+
 def download(root: str | Path = "data/raw/CMAPSSData", url: str = DATA_URL) -> Path:
-    """Fetch the NASA archive (a zip containing CMAPSSData.zip) and extract the
-    text files into *root*. Idempotent: skips the download if all files exist."""
+    """Fetch CMAPSSData.zip from NASA and extract the text files into *root*.
+    Idempotent: skips the download if all files exist."""
     root = Path(root)
     expected = [f"{kind}_{s}.txt" for s in SUBSETS for kind in ("train", "test", "RUL")]
     if all((root / f).exists() for f in expected):
         return root
 
     root.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(url, timeout=120) as resp:
-        outer = zipfile.ZipFile(io.BytesIO(resp.read()))
-    inner_name = next(n for n in outer.namelist() if n.endswith("CMAPSSData.zip"))
-    inner = zipfile.ZipFile(io.BytesIO(outer.read(inner_name)))
-    for name in inner.namelist():
+    archive = zipfile.ZipFile(io.BytesIO(_fetch(url)))
+    for name in archive.namelist():
         if name.endswith(".txt"):
-            (root / Path(name).name).write_bytes(inner.read(name))
+            (root / Path(name).name).write_bytes(archive.read(name))
     missing = [f for f in expected if not (root / f).exists()]
     if missing:
         raise FileNotFoundError(f"archive did not contain: {missing}")

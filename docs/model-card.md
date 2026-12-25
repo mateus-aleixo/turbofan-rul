@@ -18,7 +18,7 @@ Do not point it at an actual aircraft.
 ## Training data
 
 NASA C-MAPSS turbofan degradation simulation (Saxena, Goebel, Simon &
-Eklund, PHM 2008): public, downloaded from the NASA PCoE archive by
+Eklund, PHM 2008): public, downloaded from data.nasa.gov by
 `conformal_rul.data`. 21 sensor channels + 3 operating settings per cycle;
 709 training engines across four subsets differing in operating regimes
 (1 or 6) and fault modes (1 or 2). Targets use the standard piecewise-linear
