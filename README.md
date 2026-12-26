@@ -27,7 +27,7 @@ one, with 6 operating regimes and 2 fault modes.
 
 The 90% intervals cover about 90% of test cases (0.87 to 0.89 measured, within binomial
 noise). Because they are calibrated per predicted-life band, they are 11 to 19 cycles wide
-when an engine looks close to failure and 36 to 45 cycles when it looks healthy, so they
+when an engine looks close to failure and 36 to 46 cycles when it looks healthy, so they
 are tightest where the decision is most urgent.
 
 Full tables, NASA scores and the coverage analysis are in [docs/results.md](docs/results.md).

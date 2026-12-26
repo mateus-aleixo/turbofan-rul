@@ -100,9 +100,9 @@ make k8s-down      # delete the cluster
 ## Lambda or Kubernetes
 
 Both are wired up, and for this service Lambda is still the better answer. The
-traffic is bursty and low volume, the image is small and torch-free, cold starts
-land around 320 ms warm, and the whole thing costs cents per month with no
-control plane to run or upgrade. A Kubernetes cluster for one FastAPI service
+traffic is bursty and low volume, the image is small and torch-free, a warm
+request takes about 0.2 s and a cold start 2 to 4 s, and the whole thing costs
+cents per month with no control plane to run or upgrade. A Kubernetes cluster for one FastAPI service
 is a worse deal.
 
 Kubernetes wins when the assumptions change: sustained traffic where per-request

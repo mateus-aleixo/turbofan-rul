@@ -55,7 +55,7 @@ class Interval(BaseModel):
     )
     taxonomy: str = Field(..., description="Mondrian grouping the threshold came from.")
     n_calibration: int | None = Field(
-        None, description="Calibration set size behind the measured figure."
+        None, description="Number of calibration windows behind the interval."
     )
 
 

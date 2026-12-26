@@ -14,7 +14,8 @@ the project's original name, `conformal-rul`.
 | CloudWatch logs | 5 GB ingest / month | ~0 |
 
 The API stage is throttled (5 req/s, burst 10) and a $5/month budget alarm
-emails at 80 %: worst case is capped twice over.
+emails at 80 %. The throttle limits how fast the cost can grow and the alarm
+warns early. Neither stops spending.
 
 ## 1. Create the account
 
@@ -40,12 +41,12 @@ one image before the first full apply:
 ```powershell
 cd infra
 terraform init
-terraform apply -target=aws_ecr_repository.api -var budget_email=YOU@example.com
+terraform apply "-target=aws_ecr_repository.api" -var budget_email=YOU@example.com
 
 # push the first image
 $acct = aws sts get-caller-identity --query Account --output text
 aws ecr get-login-password | docker login --username AWS --password-stdin "$acct.dkr.ecr.eu-west-1.amazonaws.com"
-docker build -t "$acct.dkr.ecr.eu-west-1.amazonaws.com/conformal-rul:latest" ..
+docker build --provenance=false -t "$acct.dkr.ecr.eu-west-1.amazonaws.com/conformal-rul:latest" ..
 docker push "$acct.dkr.ecr.eu-west-1.amazonaws.com/conformal-rul:latest"
 
 terraform apply -var budget_email=YOU@example.com
@@ -69,6 +70,7 @@ git tag v0.1.0 && git push --tags   # or: gh workflow run deploy
 ```
 
 ```bash
+API=https://<id>.execute-api.eu-west-1.amazonaws.com   # printed by terraform apply
 curl "$API/health"
 curl "$API/models"
 curl -X POST "$API/predict" -H "Content-Type: application/json" -d @- <<'EOF'
@@ -96,12 +98,12 @@ terraform destroy -var budget_email=YOU@example.com
 
 - **`sts:AssumeRoleWithWebIdentity` denied in Actions**: two causes seen in
   practice: (a) the workflow ran from a branch or fork the trust policy doesn't
-  cover (it trusts `main` and `v*` tags only); (b) **the sub-claim format**:
+  cover (it trusts `main` and any tag); (b) **the sub-claim format**:
   GitHub pins numeric ids into the token
   (`repo:owner@id/name@id:ref:...`), so a trust policy written against the
   classic id-less format matches nothing. The Terraform here builds the
   id-pinned form from `github_owner_id`/`github_repo_id`; if you fork this,
-  set those to your own ids (`gh api users/<you> --jq .id`,
+  set `github_repo` and those two to your own (`gh api users/<you> --jq .id`,
   `gh api repos/<you>/<repo> --jq .id`). Debug by dumping the claims:
   request the token in a step and decode its payload with `jq '{sub, aud}'`.
 - **`lambda wait function-updated` fails with AccessDenied**: the waiter

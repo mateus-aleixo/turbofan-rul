@@ -80,7 +80,8 @@ flowchart LR
     D --> B[build image] --> Push[ECR push] --> U[lambda update-function-code]
 ```
 
-- CI never installs torch: the test suite runs against the committed registry.
+- The lint and API test job installs no torch and runs against the committed registry. A
+  separate job installs CPU torch and tests the training and export path.
 - The deploy job authenticates by OIDC federation (no stored keys) into a role
   that can push to one ECR repo and update one function: infrastructure
   changes remain a local, reviewed `terraform apply` (see

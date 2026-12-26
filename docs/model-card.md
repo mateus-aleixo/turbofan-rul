@@ -42,10 +42,10 @@ RUL capped at 125 cycles.
 
 ## Metrics
 
-See [results.md](results.md). Headlines: test RMSE 12.1–14.9 across
-subsets; 90 % intervals achieve 0.87–0.89 empirical coverage with
+See [results.md](results.md). The served models reach a test RMSE of
+13.0 to 14.7 across subsets; 90 % intervals achieve 0.87–0.89 empirical coverage with
 band-Mondrian calibration; interval width in the critical band (predicted
-RUL < 30) is 11–19 cycles, 2–3× tighter than for healthy engines.
+RUL < 30) is 11–19 cycles, 1.9 to 3.5 times tighter than for healthy engines.
 
 ## Limitations
 

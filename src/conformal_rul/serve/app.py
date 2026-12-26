@@ -133,7 +133,7 @@ def predict(req: PredictRequest) -> PredictResponse:
     band = RUL_BAND_NAMES[int(rul_band(pred[:1, 0], b.pre.rul_cap)[0])]
 
     measured, width = b.measured(req.coverage, req.taxonomy)
-    n_cal = (b.coverage_report or {}).get("n")
+    n_cal = b.manifest.get("sizes", {}).get("cal")
 
     return PredictResponse(
         rul_cycles=round(point, 1),

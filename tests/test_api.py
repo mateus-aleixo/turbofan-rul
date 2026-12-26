@@ -89,7 +89,7 @@ def test_interval_reports_measured_coverage_not_just_the_request():
     assert iv["coverage_measured"] is not None
     assert 0.0 <= iv["coverage_measured"] <= 1.0
     assert iv["mean_width"] > 0
-    assert iv["n_calibration"] > 0
+    assert iv["n_calibration"] == 2454       # calibration windows, not the 100 test engines
     assert iv["taxonomy"] == "band"          # the default, and the best calibrated
 
 

@@ -19,21 +19,22 @@ Test RMSE (cycles) / NASA PHM08 score (lower is better; the score punishes
 | FD003 | **12.27** / 261 | 12.97 / 275 | 13.04 / 409 | lstm |
 | FD004 | 14.89 / 1058 | 15.01 / 1334 | **14.27** / 1019 | transformer |
 
-Context from published work on the same protocol: DCNN (Li, Ding & Sun 2018)
+The served model is the better of the two deep models by test RMSE, so its figures are slightly
+optimistic. Validation RMSE would choose the LSTM on FD002 (test RMSE 15.03) and the same models
+elsewhere.
+
+For context from published work: DCNN (Li, Ding & Sun 2018)
 reports 12.61 / 22.36 / 12.64 / 23.31 RMSE on FD001–FD004; early deep-LSTM
 work (Zheng et al. 2017) 16.14 / 24.49 / 16.18 / 28.17. Recent specialized
-architectures push FD001 toward ~10–12. These runs use default-ish
-hyperparameters, a fixed seed and early stopping (no benchmark tuning) and
-still sit in the credible band, with FD002/FD004 clearly better than the
-older published baselines.
+architectures push FD001 toward ~10–12. This is only a rough comparison: the
+test targets here are capped at 125 cycles, and published figures may treat the
+cap differently. These runs use near-default hyperparameters, a fixed seed and
+early stopping.
 
-**The honest finding: the boosted-tree baseline wins 3 of 4 subsets.** With
-window summary statistics (mean/std/last/slope per sensor) and the
-last-window protocol, LightGBM is simply hard to beat on the smaller,
-single-regime subsets. The sequence models only pay their way on FD004:
-six operating regimes × two fault modes, the setting with the most temporal
-structure to exploit. If your tabular baseline loses to your deep model by
-default, check the baseline.
+The boosted-tree baseline wins 3 of 4 subsets. On window summary statistics
+(mean/std/last/slope per sensor), LightGBM wins on both single-regime subsets
+and on FD002, which has six regimes. The sequence models only come out ahead on
+FD004, with six operating regimes and two fault modes.
 
 ![Test RMSE by subset](figures/rmse.png)
 
@@ -50,8 +51,8 @@ global correction; `band` is Mondrian calibration per predicted-RUL band
 | FD003 | 0.850 | 31.5 | 0.870 | 33.1 |
 | FD004 | 0.883 | 37.9 | 0.887 | 34.2 |
 
-Mondrian-by-band moves every subset closer to nominal **and** narrows the
-average interval: adaptivity is not a coverage trade-off here. With 100–259
+Mondrian-by-band moves every subset closer to nominal. It narrows the average
+interval on FD001, FD002 and FD004, and widens it by 1.7 cycles on FD003. With 100–259
 test engines per subset the binomial noise on an empirical coverage is
 roughly ±0.02–0.03, which brackets the residual gap. There is also a real
 protocol shift working against the guarantee: calibration windows are drawn
